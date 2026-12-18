@@ -10,6 +10,8 @@ mkdir -p "$stage/files" "$stage/state"
 for path in \
     /var/lib/environment/compositor/droid-hal-device.conf \
     /etc/systemd/system/system.mount \
+    /etc/pulse/default_sailfish.pa.d/droid.pa \
+    /root/droid.pa.disabled \
     /plat_property_contexts /vendor_property_contexts \
     /system/etc/init/hwservicemanager.rc \
     /vendor/etc/init/vndservicemanager.rc \
@@ -27,6 +29,14 @@ do
 done
 uname -a > "$stage/state/uname.txt"
 cat /proc/cgroups > "$stage/state/cgroups.txt"
+cat /proc/swaps > "$stage/state/swaps.txt"
+cat /proc/asound/cards > "$stage/state/asound-cards.txt" 2>/dev/null || :
+for p in /sys/bus/msm_subsys/devices/*; do
+    [ -r "$p/name" ] || continue
+    printf '%s: ' "$(cat "$p/name")"
+    cat "$p/state" 2>/dev/null || :
+done > "$stage/state/subsystems.txt"
+getprop 2>/dev/null | grep -E '^\[init\.svc\.' > "$stage/state/android-services.txt" || :
 cat /proc/bus/input/devices > "$stage/state/input-devices.txt"
 if [ -r /proc/config.gz ]; then
     cat /proc/config.gz > "$stage/state/running-config.gz"

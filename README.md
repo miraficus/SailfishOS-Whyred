@@ -42,14 +42,15 @@ Return to Sailfish Platform SDK with the aarch64 target named xiaomi-whyred-aarc
 source ~/.hadk.env
 cd "$ANDROID_ROOT"
 rpm/dhd/helpers/build_packages.sh --droid-hal
+bash /path/to/SailfishOS-Whyred/scripts/prepare-configs.sh "$ANDROID_ROOT"
 rpm/dhd/helpers/build_packages.sh --configs
 ```
 
-The first packaging stage has succeeded on the developer's machine. Configuration, middleware, image creation and device boot are not yet validated. The preparation script has been checked for syntax and repeatable patch application, not for a complete fresh build.
+The HAL and device configuration packaging stages have succeeded on the developer's machine. The configuration preparation script pins droid-hal-configs to 41cd1d9, the known working revision for this build; the scripted setup itself is not yet tested on a fresh checkout. Middleware, image creation and device boot are not yet validated. The preparation script has been checked for syntax and repeatable patch application, not for a complete fresh build.
 
 ## Next milestones
 
-- Package device configs, middleware and version RPMs.
+- Package middleware and version RPMs.
 - Produce and review a device-specific recovery ZIP and its matching Android base.
 - Test boot on actual Whyred hardware, then test each subsystem.
 

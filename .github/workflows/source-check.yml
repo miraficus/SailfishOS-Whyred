@@ -1,0 +1,17 @@
+name: Check upstream sources
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'manifests/**'
+      - 'scripts/**'
+      - '.github/workflows/source-check.yml'
+permissions:
+  contents: read
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: for script in scripts/*.sh; do bash -n "$script"; done
+      - run: bash scripts/check-sources.sh

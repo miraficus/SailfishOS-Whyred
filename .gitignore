@@ -1,0 +1,10 @@
+*.img
+*.zip
+*.log
+*.rpm
+*.tar*
+/out/
+/.repo/
+/whyred-hadk/
+/whyred-backup/
+whyred-resolved.xml

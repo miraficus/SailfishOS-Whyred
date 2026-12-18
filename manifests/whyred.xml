@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="whyred-github" fetch="https://github.com/" />
+  <remove-project name="mer-hybris/hybris-boot" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/hybris-boot" path="hybris/hybris-boot" revision="refs/heads/hybris-16.0" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/device_xiaomi_whyred" path="device/xiaomi/whyred" revision="refs/heads/lineage-16.0" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/android_kernel_xiaomi_whyred" path="kernel/xiaomi/whyred" revision="refs/heads/lineage-16.0" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/android_vendor_xiaomi_whyred" path="vendor/xiaomi/whyred" revision="refs/heads/lineage-16.0" />
+  <project remote="whyred-github" name="LineageOS/android_packages_resources_devicesettings" path="packages/resources/devicesettings" revision="refs/heads/lineage-16.0" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/droid-hal-whyred" path="rpm" revision="refs/heads/master" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/droid-config-whyred" path="hybris/droid-configs" revision="refs/heads/master" />
+  <project remote="whyred-github" name="SailfishOS-Whyred-sdm660/droid-hal-version-whyred" path="hybris/droid-hal-version-whyred" revision="refs/heads/master" />
+</manifest>

@@ -2,7 +2,7 @@
 
 Experimental revival of the community adaptation, targeting **Sailfish OS 5.1.0.11 (Pispala), aarch64**.
 
-**Development status (2026-12-18):** Sailfish OS 5.1.0.11 has reached its graphical first-boot setup wizard on a physical Whyred for the first time, using an experimental LineageOS 18.1-based kernel with Android 9 userspace. **Touch input is now confirmed working** after correcting the configured input node. The port is still a local development build, not a usable daily-driver ROM or public release. Do not flash intermediate build outputs.
+**Development status (2026-12-18, end of session):** Sailfish OS 5.1.0.11 reaches the homescreen on physical Whyred hardware. Touch, app launching and vibration are confirmed. The experimental LineageOS 18.1-based kernel with Android 9 userspace can initialize ADSP and register audio hardware, but audible playback and camera capture are not yet confirmed. The permanent boot partition still needs validation. This is a local development build, not a daily driver or public release. See the [end-of-session checkpoint](docs/session-checkpoint-2026-12-18.md).
 
 ## Baseline
 
@@ -65,11 +65,19 @@ Last updated: 2026-12-18.
 | Sailfish rootfs installation | Verified via manual extraction in recovery |
 | Hybris debug shell over USB networking | Reached on actual hardware with an alternative kernel |
 | Sailfish-compatible kernel that boots | Verified with patched LineageOS 18.1 kernel (4.4.302) |
-| systemd and defaultuser session | Running; overall first-boot sequence still in progress |
+| systemd and defaultuser session | Running; manual zram activation resolves reclaim wait |
 | Android service managers and HIDL graphics HAL | Running; partial HAL bring-up |
-| Display and first-boot setup wizard | **Displayed on actual hardware** |
+| Display, first-boot wizard and Lipstick homescreen | **Working on actual hardware** |
 | Touch input | **Working on the test device (Synaptics touchscreen, event2)** |
-| Audio, modem, Wi-Fi, Bluetooth, camera, sensors, power management | Not yet verified |
+| Sailjail / app launching | Working after enabling CONFIG_PID_NS |
+| Vibration | Working |
+| ADSP and ALSA | Manual ADSP boot registers sdm660-snd-card |
+| Audio playback and microphone | HAL/PulseAudio card available; audible playback and recording not confirmed |
+| Camera | App launches with test pattern; provider still missing dependencies |
+| Widevine DRM | HAL process running; playback not tested |
+| Wi-Fi | Cannot enable yet |
+| GNSS | HAL restarting |
+| Modem, Bluetooth, sensors, suspend/resume | Not verified |
 
 ### RPMs and root filesystem
 
@@ -153,15 +161,21 @@ See [first interactive boot notes](docs/first-interactive-boot.md) for targeted 
 
 ### Remaining limitations
 
-- The wizard rendering milestone does not establish a completed boot to the Sailfish homescreen or fully working GPU acceleration.
+- The homescreen and native app launching have been confirmed; full GPU and power-management validation is still outstanding.
 - Several non-graphics Android services still report missing shared libraries or dependencies, including Bluetooth, DRM, GNSS, multimedia and Qualcomm DPM.
-- The system was started via a temporary debug boot image. A persistent normal boot image, reproducible installation and matching RPM/ZIP packaging are still outstanding.
+- The system was started via temporary debug boot images, including a later PID_NS-enabled test kernel. A persistent normal boot image, reproducible installation and matching RPM/ZIP packaging are still outstanding.
 - The live system/vendor fixes are documented and partly automated by an experimental staging helper, but are not yet integrated into the full RPM/ZIP packaging workflow. No public ROM is available.
+
+## End-of-session checkpoint — 2026-12-18
+
+The first-boot wizard was completed and the homescreen reached. The later kernel with `CONFIG_PID_NS=y` resolved Firejail clone errors, allowing native apps to launch. Manually enabling zram resolved the remaining systemd reclaim-memory wait. Manually starting ADSP registered the ALSA card; PulseAudio Droid then exposed physical audio sinks and a microphone source. Actual sound remains unverified. Camera dependencies have advanced to a missing `android.hidl.base@1.0.so`; GNSS and DPM remain unresolved.
+
+The full [checkpoint and resume instructions](docs/session-checkpoint-2026-12-18.md) record tested changes, local transfer archives, remaining failures and the USB Telnet recovery procedure. These changes are not yet automatically staged by the build scripts.
 
 ## Next milestones
 
-- Complete the Sailfish first-boot wizard and confirm Lipstick homescreen startup; validate a stable touchscreen device path.
-- Resolve missing Android HAL dependencies and test audio, Wi-Fi, Bluetooth, modem, camera, sensors and power management.
+- Validate a persistent boot with the exact working PID_NS-enabled kernel and a stable touchscreen device path; preserve the matching configuration.
+- Persist ADSP/zram initialization; verify audible playback, recording, camera capture, Wi-Fi, Bluetooth, modem, GNSS, sensors and power management.
 - Integrate the validated kernel configuration, TTY changes, matching modules and Android userspace fixes into the HAL/RPM build.
 - Fix the recovery installer and make the complete alpha build reproducible from a clean checkout.
 - Validate a persistent normal boot and the recovery procedure before publishing test builds.

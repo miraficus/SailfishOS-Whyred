@@ -2,7 +2,7 @@
 
 Experimental revival of the community adaptation, targeting **Sailfish OS 5.1.0.11 (Pispala), aarch64**.
 
-**Development status (2026-12-18):** The Android HAL, adaptation RPMs, middleware and experimental recovery ZIP have been built. The Sailfish root filesystem has been installed on a real Whyred and reached the Hybris debug shell. Normal system boot is still blocked by kernel issues. There is no usable ROM or public release yet. Do not flash intermediate build outputs.
+**Development status (2026-12-18):** Sailfish OS 5.1.0.11 has reached its graphical first-boot setup wizard on a physical Whyred for the first time, using an experimental LineageOS 18.1-based kernel with Android 9 userspace. Touch input is not yet working; the touchscreen has been identified and the configured input node is wrong. The port is still a local development build, not a usable daily-driver ROM or public release. Do not flash intermediate build outputs.
 
 ## Baseline
 
@@ -64,9 +64,12 @@ Last updated: 2026-12-18.
 | Android 9 vendor partition | Installed and verified on Whyred |
 | Sailfish rootfs installation | Verified via manual extraction in recovery |
 | Hybris debug shell over USB networking | Reached on actual hardware with an alternative kernel |
-| Sailfish-compatible kernel that boots | In progress |
-| Normal systemd startup and graphical UI | Not yet working |
-| Hardware functionality (display, touch, audio, modem, Wi-Fi, Bluetooth, camera, sensors, power management) | Not yet verified |
+| Sailfish-compatible kernel that boots | Verified with patched LineageOS 18.1 kernel (4.4.302) |
+| systemd and defaultuser session | Running; overall first-boot sequence still in progress |
+| Android service managers and HIDL graphics HAL | Running; partial HAL bring-up |
+| Display and first-boot setup wizard | **Displayed on actual hardware** |
+| Touch input | Correct device identified; configuration fix pending validation |
+| Audio, modem, Wi-Fi, Bluetooth, camera, sensors, power management | Not yet verified |
 
 ### RPMs and root filesystem
 
@@ -99,13 +102,14 @@ The original Android/HAL baseline remains Android 9 (hybris-16.0). The LineageOS
 | Known-working TWRP kernel (4.4.179) | Hybris debug | Rootfs reached; USB debug shell on port 2323 |
 | LineageOS 18.1 (4.4.302), stock Whyred defconfig | TWRP | Boots; kernel version confirmed via ADB |
 | LineageOS 18.1 (4.4.302), stock Whyred defconfig | Hybris debug | USB gadget enumerates; debug shell not yet re-confirmed for this combination |
-| LineageOS 18.1 (4.4.302), Sailfish-modified config | TWRP / Hybris | Bootloop |
+| LineageOS 18.1 (4.4.302), initial Sailfish-modified config | TWRP / Hybris | Bootloop |
+| LineageOS 18.1 (4.4.302), incremental config + VT/TTY fix | Hybris debug | Boots, systemd user session runs, setup wizard renders after HAL fixes |
 
 The TWRP-kernel experiment successfully performed the root filesystem switch and exposed a Mer Boat Loader shell. A systemd process was visible as PID 1, but systemd was offline and services were not running. The kernel lacked important features including devtmpfs, SYSVIPC, FHANDLE and VT, so this is not a successful full OS boot.
 
 The experimental [LineageOS 18.1 kernel](https://github.com/LineageOS/android_kernel_xiaomi_sdm660/tree/lineage-18.1) (tested source revision `2e69f2ae550d`) builds with Clang 10, the Android aarch64 cross-binutils and GCC 9 for the ARM32 vDSO. A local vDSO Makefile correction makes the 32-bit compiler check its own support for `-Qunused-arguments`. The unmodified Whyred defconfig is a tested bootable baseline with that toolchain.
 
-The Sailfish-modified config passes the mandatory mer-kernel-check requirements but fails to boot even with the known-working TWRP ramdisk. The primary config differences from the stock baseline are:
+The initial Sailfish-modified config passed the mandatory mer-kernel-check requirements but failed to boot even with the known-working TWRP ramdisk. Its main differences from the stock baseline were:
 
 - Enable `DEVTMPFS` and `DEVTMPFS_MOUNT`, `FHANDLE`, `SYSVIPC` and associated IPC options.
 - Enable `VT` and the virtual console dependencies.
@@ -113,18 +117,52 @@ The Sailfish-modified config passes the mandatory mer-kernel-check requirements 
 - Disable `DUMMY`.
 - Enable `SECURITY_SELINUX_BOOTPARAM` with default value 0 (experimental legacy Hybris boot configuration).
 
-This points towards a kernel configuration regression rather than a rootfs packaging issue as the immediate blocker. The exact offending option is not yet known. The current experiment disables VT in the modified config and retests the kernel; VT is still a stated requirement of the kernel checker, so disabling it is a diagnostic step, not a final configuration.
+Incremental testing isolated the boot regression to enabling VT with the Qualcomm TTY worker implementation. Starting from the stock Whyred defconfig, devtmpfs, SYSVIPC, FHANDLE and MEMCG were enabled and tested. VT and VT_CONSOLE then worked after reverting the following upstream changes on a local experimental kernel branch:
+
+- `39211e0b21d` — msm_serial_hs: make the Bluetooth tty thread RT
+- `8c5bbe67b5e` — tty: add tty_port_set_policy function
+- `642b725c9cc` — tty: move tty_port workqueue to be a kthread (manual conflict resolution required)
+
+The working test kernel reports `4.4.302-lineageos-gdede01ba9b65`. The user manager for UID 100000 starts successfully and a login session on tty7 is present. The kernel patches and final defconfig still need to be integrated into the repository's build process; effects on Bluetooth and other hardware have not been tested.
 
 An unchanged fastboot splash is not proof that the phone is still in fastboot: the Hybris USB/RNDIS debug gadget can enumerate as `18d1:d001` while the display retains that splash. Checking USB networking and the debug shell is more informative than relying solely on the screen. Kernel swap experiments use temporary `fastboot boot` images to keep the installed recovery available.
 
+## First graphical boot — 2026-12-18
+
+The first-boot Sailfish setup wizard is now visible on actual Redmi Note 5 hardware. This was achieved with the experimental kernel above and the existing Android 9 adaptation, without migrating the Android userspace to 11.
+
+### Android userspace and HIDL bring-up
+
+The original Android system partition was empty and the minimal vendor image lacked important HAL components. The following manual fixes were applied during testing:
+
+- Built the missing Android platform and vendor property contexts, allowing droid-hal-init to initialize the Android property service.
+- Added the missing AOSP `system/hwservicemanager` project, aligned with the Android 9 source tag, and built the hardware and vendor service managers plus logd.
+- Built targeted graphics allocator, mapper, composer, gralloc and HWComposer modules. Generated minimal system and vendor images via the nodeps image targets; enabled a read-only system mount alongside the vendor mount.
+- Resolved service-manager SELinux initialization aborts by using the adaptation's existing `libselinux_stubs.so` preload for hwservicemanager and vndservicemanager. This is a local development workaround, not a validated production security configuration.
+- Built `device_manifest.xml` and `framework_manifest.xml` and installed their generated manifests into `/vendor/etc/vintf/manifest.xml` and `/system/etc/vintf/manifest.xml`. This resolved HIDL transport lookup errors for graphics services.
+- Confirmed registration of the composer 2.1 and allocator 2.0 services, loading of Qualcomm Adreno EGL and GLES libraries, and detection of the primary 1080 × 2160 display.
+- Traced the stalled startup wizard to its wait for `android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default`. Built and installed `android.hardware.configstore@1.1-service`, its init RC and seccomp policy, `libhwminijail.so` and `libminijail.so`. ConfigStore now runs and responds to queries through the 1.0 interface. After this fix the first-boot wizard appeared on the phone.
+
+### Current touchscreen blocker
+
+The wizard is visible but cannot yet be operated by touch. The live input-device listing identifies `synaptics_dsx` as `/dev/input/event2`, while the configured Qt evdevtouch option incorrectly selects `/dev/input/event4` (the Hall sensor). Input nodes are owned by root:input and defaultuser belongs to the input group.
+
+The next test is to verify real touch events on event2 and update the compositor configuration to select the touchscreen, preferably by a stable device path or device identity rather than a fixed event number. Touch functionality has not yet been confirmed.
+
+### Remaining limitations
+
+- The wizard rendering milestone does not establish a completed boot to the Sailfish homescreen or fully working GPU acceleration.
+- Several non-graphics Android services still report missing shared libraries or dependencies, including Bluetooth, DRM, GNSS, multimedia and Qualcomm DPM.
+- The system was started via a temporary debug boot image. A persistent normal boot image, reproducible installation and matching RPM/ZIP packaging are still outstanding.
+- The live system/vendor fixes are not yet included in the repository's build scripts or published images. No public ROM is available.
+
 ## Next milestones
 
-- Isolate and fix the kernel configuration regression using the bootable LineageOS 18.1 Whyred defconfig as a control.
-- Boot a Sailfish-compatible kernel and confirm devtmpfs, systemd startup, and the Android adaptation services through USB diagnostics.
-- Integrate the validated kernel and matching modules into the HAL/RPM build.
+- Verify touch input and correct the touchscreen selection; complete the Sailfish first-boot wizard and confirm Lipstick homescreen startup.
+- Resolve missing Android HAL dependencies and test audio, Wi-Fi, Bluetooth, modem, camera, sensors and power management.
+- Integrate the validated kernel configuration, TTY changes, matching modules and Android userspace fixes into the HAL/RPM build.
 - Fix the recovery installer and make the complete alpha build reproducible from a clean checkout.
-- Bring up the graphical interface, then test individual hardware subsystems.
-- Publish test builds only after the installation and recovery procedure has been validated.
+- Validate a persistent normal boot and the recovery procedure before publishing test builds.
 
 ## Safety
 

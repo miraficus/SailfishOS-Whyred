@@ -16,6 +16,25 @@ fi
 
 board=device/xiaomi/whyred/BoardConfig.mk
 sed -i 's/^TARGET_KERNEL_CONFIG := whyred_defconfig$/TARGET_KERNEL_CONFIG := whyred-perf_defconfig/' "$board"
+# Required Sailfish OS kernel settings (mer-kernel-check).
+# Change the source defconfig, not the generated KERNEL_OBJ/.config.
+kernel=kernel/xiaomi/whyred
+defconfig="$kernel/arch/arm64/configs/whyred-perf_defconfig"
+config_tmp=$(mktemp)
+trap 'rm -f "$config_tmp" "$config_tmp.swp"' EXIT
+cp "$defconfig" "$config_tmp"
+bash "$kernel/scripts/config" --file "$config_tmp" \
+    --enable SYSVIPC --enable NAMESPACES --enable UTS_NS \
+    --enable DEVTMPFS --enable DEVTMPFS_MOUNT --enable FHANDLE \
+    --disable DUMMY --enable TTY --enable VT \
+    --enable PPP --enable PPP_SYNC_TTY
+if ! cmp -s "$config_tmp" "$defconfig"; then
+    cp "$config_tmp" "$defconfig"
+    echo "Updated whyred kernel defconfig for Sailfish OS"
+fi
+rm -f "$config_tmp"
+trap - EXIT
+
 # Prefer the historical 9.0.5 compiler if present, otherwise the Android 9
 # bundled compiler. The default LLVM_PREBUILTS_VERSION is empty in this tree,
 # so set the actual path explicitly instead of deleting the pin alone.
@@ -57,4 +76,7 @@ status=$?
 if [ "$status" -ne 0 ]; then exit "$status"; fi
 set -e
 test -s out/target/product/whyred/hybris-boot.img
+# Check the actual generated config after Kconfig resolves dependencies.
+hybris/mer-kernel-check/mer_verify_kernel_config \
+    out/target/product/whyred/obj/KERNEL_OBJ/.config 2>&1 | tee whyred-kernel-check.log
 echo "Experimental HAL output; not a flashable ROM."

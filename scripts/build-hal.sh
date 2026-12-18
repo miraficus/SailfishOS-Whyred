@@ -71,7 +71,7 @@ if [ "$status" -ne 0 ] || [ "$TARGET_PRODUCT" != lineage_whyred ]; then
     echo "Failed to select lineage_whyred-userdebug" >&2
     exit 1
 fi
-make -j"$(nproc)" hybris-hal droidmedia 2>&1 | tee whyred-hal.log
+make -j"$(nproc)" hybris-hal droidmedia libdroidmedia libminisf minimediaservice minisfservice 2>&1 | tee whyred-hal.log
 status=$?
 if [ "$status" -ne 0 ]; then exit "$status"; fi
 set -e

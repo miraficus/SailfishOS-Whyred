@@ -28,10 +28,28 @@ The first script downloads the source tree; the second prepares Hybris patches a
 
 The GitHub Actions workflow currently checks source references and script syntax, not the full Android build.
 
+## Second milestone: adaptation RPMs
+
+The HAL and kernel configuration checks succeeded using Ubuntu 20.04 HABUILD SDK, and ten aarch64 droid-hal packages were built with Sailfish Platform SDK 5.1.0.11. The historical droid-hal-device submodule requires updating to the pinned revision in the preparation script. The preparation script also generates the Android 9 AID header using Python 2 and applies device-specific RPM file-list fixes.
+
+After building HAL, still inside Ubuntu HABUILD SDK:
+```bash
+bash /path/to/SailfishOS-Whyred/scripts/prepare-rpms.sh ~/whyred-hadk
+```
+
+Return to Sailfish Platform SDK with the aarch64 target named xiaomi-whyred-aarch64:
+```bash
+source ~/.hadk.env
+cd "$ANDROID_ROOT"
+rpm/dhd/helpers/build_packages.sh --droid-hal
+rpm/dhd/helpers/build_packages.sh --configs
+```
+
+The first packaging stage has succeeded on the developer's machine. Configuration, middleware, image creation and device boot are not yet validated. The preparation script has been checked for syntax and repeatable patch application, not for a complete fresh build.
+
 ## Next milestones
 
-- Validate kernel configuration, toolchain, HAL compilation and generated boot image.
-- Package adaptation RPMs using Sailfish Platform SDK. Choose a compatible Sailfish release and architecture; not yet selected.
+- Package device configs, middleware and version RPMs.
 - Produce and review a device-specific recovery ZIP and its matching Android base.
 - Test boot on actual Whyred hardware, then test each subsystem.
 

@@ -2,7 +2,7 @@
 
 Experimental revival of the community adaptation, targeting **Sailfish OS 5.1.0.11 (Pispala), aarch64**.
 
-**Development status (2026-12-18):** Sailfish OS 5.1.0.11 has reached its graphical first-boot setup wizard on a physical Whyred for the first time, using an experimental LineageOS 18.1-based kernel with Android 9 userspace. Touch input is not yet working; the touchscreen has been identified and the configured input node is wrong. The port is still a local development build, not a usable daily-driver ROM or public release. Do not flash intermediate build outputs.
+**Development status (2026-12-18):** Sailfish OS 5.1.0.11 has reached its graphical first-boot setup wizard on a physical Whyred for the first time, using an experimental LineageOS 18.1-based kernel with Android 9 userspace. **Touch input is now confirmed working** after correcting the configured input node. The port is still a local development build, not a usable daily-driver ROM or public release. Do not flash intermediate build outputs.
 
 ## Baseline
 
@@ -68,7 +68,7 @@ Last updated: 2026-12-18.
 | systemd and defaultuser session | Running; overall first-boot sequence still in progress |
 | Android service managers and HIDL graphics HAL | Running; partial HAL bring-up |
 | Display and first-boot setup wizard | **Displayed on actual hardware** |
-| Touch input | Correct device identified; configuration fix pending validation |
+| Touch input | **Working on the test device (Synaptics touchscreen, event2)** |
 | Audio, modem, Wi-Fi, Bluetooth, camera, sensors, power management | Not yet verified |
 
 ### RPMs and root filesystem
@@ -143,22 +143,24 @@ The original Android system partition was empty and the minimal vendor image lac
 - Confirmed registration of the composer 2.1 and allocator 2.0 services, loading of Qualcomm Adreno EGL and GLES libraries, and detection of the primary 1080 × 2160 display.
 - Traced the stalled startup wizard to its wait for `android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default`. Built and installed `android.hardware.configstore@1.1-service`, its init RC and seccomp policy, `libhwminijail.so` and `libminijail.so`. ConfigStore now runs and responds to queries through the 1.0 interface. After this fix the first-boot wizard appeared on the phone.
 
-### Current touchscreen blocker
+### Touchscreen — working
 
-The wizard is visible but cannot yet be operated by touch. The live input-device listing identifies `synaptics_dsx` as `/dev/input/event2`, while the configured Qt evdevtouch option incorrectly selects `/dev/input/event4` (the Hall sensor). Input nodes are owned by root:input and defaultuser belongs to the input group.
+The live input listing identified `synaptics_dsx` as `/dev/input/event2`, while the Qt evdevtouch option incorrectly selected `/dev/input/event4` (the Hall sensor). Raw multitouch events were confirmed on event2. Correcting `LIPSTICK_OPTIONS` in `/var/lib/environment/compositor/droid-hal-device.conf` restored touch in the setup wizard. Defaultuser already belongs to the input group. A stable device path is still desirable for other kernel builds or panel variants.
 
-The next test is to verify real touch events on event2 and update the compositor configuration to select the touchscreen, preferably by a stable device path or device identity rather than a fixed event number. Touch functionality has not yet been confirmed.
+### Preserve and reproduce the first interactive boot
+
+See [first interactive boot notes](docs/first-interactive-boot.md) for targeted HAL builds, kernel changes, the local backup procedure and the experimental staging helper. The helper records the property contexts, read-only system mount, service-manager RC workarounds and corrected touchscreen configuration. The actual live kernel configuration and boot image must still be backed up on the developer's host.
 
 ### Remaining limitations
 
 - The wizard rendering milestone does not establish a completed boot to the Sailfish homescreen or fully working GPU acceleration.
 - Several non-graphics Android services still report missing shared libraries or dependencies, including Bluetooth, DRM, GNSS, multimedia and Qualcomm DPM.
 - The system was started via a temporary debug boot image. A persistent normal boot image, reproducible installation and matching RPM/ZIP packaging are still outstanding.
-- The live system/vendor fixes are not yet included in the repository's build scripts or published images. No public ROM is available.
+- The live system/vendor fixes are documented and partly automated by an experimental staging helper, but are not yet integrated into the full RPM/ZIP packaging workflow. No public ROM is available.
 
 ## Next milestones
 
-- Verify touch input and correct the touchscreen selection; complete the Sailfish first-boot wizard and confirm Lipstick homescreen startup.
+- Complete the Sailfish first-boot wizard and confirm Lipstick homescreen startup; validate a stable touchscreen device path.
 - Resolve missing Android HAL dependencies and test audio, Wi-Fi, Bluetooth, modem, camera, sensors and power management.
 - Integrate the validated kernel configuration, TTY changes, matching modules and Android userspace fixes into the HAL/RPM build.
 - Fix the recovery installer and make the complete alpha build reproducible from a clean checkout.
